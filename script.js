@@ -53,6 +53,7 @@ const SAMPLE_MOVIES = [
   {
     id: 'demo-1',
     titulo: 'A Viagem de Chihiro',
+    ano: 2001,
     genero: 'Anime',
     nota: 10.0,
     nao_vi: false,
@@ -63,6 +64,7 @@ const SAMPLE_MOVIES = [
   {
     id: 'demo-2',
     titulo: 'Interestelar',
+    ano: 2014,
     genero: 'Ficção Científica',
     nota: 9.8,
     nao_vi: false,
@@ -73,6 +75,7 @@ const SAMPLE_MOVIES = [
   {
     id: 'demo-3',
     titulo: 'Homem-Aranha: Através do Aranhaverso',
+    ano: 2023,
     genero: 'Animação',
     nota: 9.5,
     nao_vi: false,
@@ -83,6 +86,7 @@ const SAMPLE_MOVIES = [
   {
     id: 'demo-4',
     titulo: 'John Wick 4: Baba Yaga',
+    ano: 2023,
     genero: 'Ação',
     nota: 8.7,
     nao_vi: false,
@@ -93,6 +97,7 @@ const SAMPLE_MOVIES = [
   {
     id: 'demo-5',
     titulo: 'Your Name (Kimi no Na wa)',
+    ano: 2016,
     genero: 'Anime',
     nota: 9.2,
     nao_vi: false,
@@ -103,6 +108,7 @@ const SAMPLE_MOVIES = [
   {
     id: 'demo-6',
     titulo: 'O Poderoso Chefão',
+    ano: 1972,
     genero: 'Drama',
     nota: 10.0,
     nao_vi: false,
@@ -113,6 +119,7 @@ const SAMPLE_MOVIES = [
   {
     id: 'demo-7',
     titulo: 'Duna: Parte Dois',
+    ano: 2024,
     genero: 'Ficção Científica',
     nota: null,
     nao_vi: true,
@@ -131,6 +138,7 @@ const state = {
   isCloud: false,
   selectedRating: 'all',
   selectedGenre: 'all',
+  selectedYear: 'all',
   searchQuery: '',
   sortBy: 'rating_desc',
   pendingDeleteId: null,
@@ -154,6 +162,7 @@ const el = {
   btnToggleForm: document.getElementById('btn-toggle-form'),
   formAddMovie: document.getElementById('form-add-movie'),
   inputTitle: document.getElementById('input-title'),
+  inputYear: document.getElementById('input-year'),
   inputGenre: document.getElementById('input-genre'),
   inputRating: document.getElementById('input-rating'),
   inputUnwatched: document.getElementById('input-unwatched'),
@@ -166,6 +175,8 @@ const el = {
   btnClearFilters: document.getElementById('btn-clear-filters'),
   filterRatings: document.getElementById('filter-ratings'),
   filterGenres: document.getElementById('filter-genres'),
+  filterYears: document.getElementById('filter-years'),
+  selectFilterYear: document.getElementById('select-filter-year'),
 
   resultsCount: document.getElementById('results-count'),
   loadingIndicator: document.getElementById('loading-indicator'),
@@ -186,6 +197,7 @@ const el = {
   formEditMovie: document.getElementById('form-edit-movie'),
   editId: document.getElementById('edit-id'),
   editTitle: document.getElementById('edit-title'),
+  editYear: document.getElementById('edit-year'),
   editGenre: document.getElementById('edit-genre'),
   editRating: document.getElementById('edit-rating'),
   editUnwatched: document.getElementById('edit-unwatched'),
@@ -225,6 +237,50 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text ?? '';
   return div.innerHTML;
+}
+
+function normalizeTitle(title) {
+  return (title || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseYear(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(String(value).trim());
+  if (!Number.isInteger(n) || n < 1888 || n > 2099) return null;
+  return n;
+}
+
+function getMovieYear(movie) {
+  const explicitYear = parseYear(movie.ano);
+  if (explicitYear) return explicitYear;
+  if (movie.created_at) {
+    const d = new Date(movie.created_at);
+    if (!Number.isNaN(d.getTime())) return d.getUTCFullYear();
+  }
+  return null;
+}
+
+function findDuplicateMovie(titulo, ano, ignoreId = null) {
+  const targetNorm = normalizeTitle(titulo);
+  const targetYear = parseYear(ano);
+
+  return state.movies.find((m) => {
+    if (ignoreId !== null && String(m.id) === String(ignoreId)) return false;
+    const sameTitle = normalizeTitle(m.titulo) === targetNorm;
+    if (!sameTitle) return false;
+
+    const existingYear = parseYear(m.ano);
+    if (targetYear && existingYear) {
+      return targetYear === existingYear;
+    }
+    return true;
+  });
 }
 
 function setLoading(isLoading) {
@@ -561,9 +617,47 @@ function renderFilters() {
     })
     .join('');
 
+  const years = [...new Set(state.movies.map(getMovieYear).filter(Boolean))].sort((a, b) => b - a);
+
+  if (el.selectFilterYear) {
+    const current = state.selectedYear;
+    el.selectFilterYear.innerHTML =
+      `<option value="all">Todos os anos</option>` +
+      years.map((y) => `<option value="${y}">${y}</option>`).join('');
+    el.selectFilterYear.value = years.includes(Number(current)) ? String(current) : 'all';
+    if (el.selectFilterYear.value !== String(current)) {
+      state.selectedYear = 'all';
+    }
+  }
+
+  if (el.filterYears) {
+    const yearItems = ['all', ...years];
+    el.filterYears.innerHTML = yearItems
+      .map((yr) => {
+        const isActive = String(state.selectedYear) === String(yr);
+        const count =
+          yr === 'all'
+            ? state.movies.length
+            : state.movies.filter((m) => getMovieYear(m) === yr).length;
+        const base =
+          'px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5';
+        const activeClass = 'bg-emerald-500/20 border-emerald-400 text-emerald-200';
+        const inactiveClass = 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200';
+
+        return `
+          <button type="button" data-year="${yr}" class="${base} ${isActive ? activeClass : inactiveClass}">
+            <span>${yr === 'all' ? 'Todos' : yr}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] bg-black/30">${count}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
   const hasActiveFilter =
     state.selectedRating !== 'all' ||
     state.selectedGenre !== 'all' ||
+    state.selectedYear !== 'all' ||
     state.searchQuery.trim() !== '';
   el.btnClearFilters.classList.toggle('hidden', !hasActiveFilter);
 }
@@ -575,11 +669,13 @@ function getFilteredAndSortedMovies() {
   let list = state.movies.filter((movie) => {
     const matchRating = ratingObj.match(movie);
     const matchGenre = state.selectedGenre === 'all' || movie.genero === state.selectedGenre;
+    const matchYear =
+      state.selectedYear === 'all' || String(getMovieYear(movie)) === String(state.selectedYear);
     const matchSearch =
       !query ||
       (movie.titulo || '').toLowerCase().includes(query) ||
       (movie.anotacao || '').toLowerCase().includes(query);
-    return matchRating && matchGenre && matchSearch;
+    return matchRating && matchGenre && matchYear && matchSearch;
   });
 
   list.sort((a, b) => {
@@ -621,6 +717,7 @@ function renderMoviesGrid() {
         : movie.nota !== null && movie.nota !== ''
           ? `★ ${Number(movie.nota).toFixed(1)}`
           : 'Sem nota';
+      const year = parseYear(movie.ano);
 
       const coverHtml = movie.capa_url
         ? `<img src="${escapeHtml(movie.capa_url)}" alt="${escapeHtml(movie.titulo)}" class="w-full h-44 object-cover" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
@@ -645,9 +742,16 @@ function renderMoviesGrid() {
 
           <div class="p-4 flex-1 flex flex-col justify-between gap-3">
             <div>
-              <span class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 mb-2">
-                ${escapeHtml(movie.genero)}
-              </span>
+              <div class="flex items-center gap-2 mb-2">
+                <span class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300">
+                  ${escapeHtml(movie.genero)}
+                </span>
+                ${
+                  year
+                    ? `<span class="inline-block text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700/80 text-zinc-400">${year}</span>`
+                    : ''
+                }
+              </div>
               <h3 class="text-base font-bold text-white leading-snug line-clamp-2">
                 ${escapeHtml(movie.titulo)}
               </h3>
@@ -711,11 +815,22 @@ function setupEvents() {
   el.formAddMovie.addEventListener('submit', async (e) => {
     e.preventDefault();
     const titulo = el.inputTitle.value.trim();
+    const ano = parseYear(el.inputYear?.value);
     const genero = el.inputGenre.value;
     const nao_vi = el.inputUnwatched.checked;
     const rawNota = el.inputRating.value.trim();
 
     if (!titulo) return;
+
+    const duplicate = findDuplicateMovie(titulo, ano);
+    if (duplicate) {
+      const dupYear = parseYear(duplicate.ano);
+      showToast(
+        `"${duplicate.titulo}"${dupYear ? ` (${dupYear})` : ''} já está no catálogo.`,
+        'error'
+      );
+      return;
+    }
 
     if (!nao_vi && rawNota === '') {
       showToast('Informe uma nota de 0 a 10 ou marque "Ainda não vi".', 'error');
@@ -726,6 +841,7 @@ function setupEvents() {
     const nota = nao_vi ? null : Math.min(10, Math.max(0, Number(rawNota)));
     const payload = {
       titulo,
+      ano,
       genero,
       nota,
       nao_vi,
@@ -758,6 +874,7 @@ function setupEvents() {
   el.btnClearFilters.addEventListener('click', () => {
     state.selectedRating = 'all';
     state.selectedGenre = 'all';
+    state.selectedYear = 'all';
     state.searchQuery = '';
     el.inputSearch.value = '';
     renderAll();
@@ -779,6 +896,20 @@ function setupEvents() {
     renderMoviesGrid();
   });
 
+  el.filterYears?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-year]');
+    if (!btn) return;
+    state.selectedYear = btn.dataset.year;
+    renderFilters();
+    renderMoviesGrid();
+  });
+
+  el.selectFilterYear?.addEventListener('change', (e) => {
+    state.selectedYear = e.target.value;
+    renderFilters();
+    renderMoviesGrid();
+  });
+
   el.moviesGrid.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
@@ -791,6 +922,7 @@ function setupEvents() {
       requireAdmin(() => {
         el.editId.value = movie.id;
         el.editTitle.value = movie.titulo || '';
+        if (el.editYear) el.editYear.value = parseYear(movie.ano) || '';
         el.editGenre.value = movie.genero || GENRES[0];
         el.editUnwatched.checked = Boolean(movie.nao_vi);
         el.editRating.disabled = Boolean(movie.nao_vi);
@@ -814,9 +946,16 @@ function setupEvents() {
     e.preventDefault();
     const id = el.editId.value;
     const titulo = el.editTitle.value.trim();
+    const ano = parseYear(el.editYear?.value);
     const genero = el.editGenre.value;
     const nao_vi = el.editUnwatched.checked;
     const rawNota = el.editRating.value.trim();
+
+    const duplicate = findDuplicateMovie(titulo, ano, id);
+    if (duplicate) {
+      showToast(`Já existe outro filme com "${duplicate.titulo}" no catálogo.`, 'error');
+      return;
+    }
 
     if (!nao_vi && rawNota === '') {
       showToast('Informe uma nota de 0 a 10 ou marque "Ainda não vi".', 'error');
@@ -825,6 +964,7 @@ function setupEvents() {
 
     const payload = {
       titulo,
+      ano,
       genero,
       nota: nao_vi ? null : Math.min(10, Math.max(0, Number(rawNota))),
       nao_vi,
@@ -1075,7 +1215,19 @@ function setupTmdbAutocomplete() {
             const chosen = results[Number(btn.dataset.tmdbIndex)];
             if (!chosen) return;
 
-            el.inputTitle.value = chosen.title || chosen.name || '';
+            const chosenTitle = chosen.title || chosen.name || '';
+            const chosenYear = parseYear((chosen.release_date || chosen.first_air_date || '').slice(0, 4));
+            const duplicate = findDuplicateMovie(chosenTitle, chosenYear);
+
+            if (duplicate) {
+              box.classList.add('hidden');
+              box.innerHTML = '';
+              showToast(`"${duplicate.titulo}" já está no seu catálogo.`, 'error');
+              return;
+            }
+
+            el.inputTitle.value = chosenTitle;
+            if (el.inputYear) el.inputYear.value = chosenYear || '';
             el.inputGenre.value = mapTmdbGenre(chosen);
             el.inputPoster.value = chosen.poster_path
               ? `https://image.tmdb.org/t/p/w500${chosen.poster_path}`
@@ -1084,7 +1236,7 @@ function setupTmdbAutocomplete() {
 
             box.classList.add('hidden');
             box.innerHTML = '';
-            showToast('Capa, gênero e sinopse preenchidos!', 'success');
+            showToast('Capa, ano, gênero e sinopse preenchidos!', 'success');
           });
         });
       } catch (err) {
