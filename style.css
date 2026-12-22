@@ -51,3 +51,18 @@
 .movie-card:hover {
   transform: translateY(-2px);
 }
+
+/* Badge de nota com alto contraste sobre qualquer capa */
+#movies-grid [data-rating-badge],
+#movies-grid .rating-badge {
+  background-color: rgba(9, 9, 11, 0.92);
+  color: #ffffff;
+  border: 1px solid rgba(245, 158, 11, 0.85);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+#movies-grid [data-rating-badge] svg,
+#movies-grid .rating-badge svg {
+  color: #facc15;
+}

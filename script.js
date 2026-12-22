@@ -276,7 +276,6 @@ function updateAdminUI() {
     el.btnAdminLock.title = 'Desbloquear para adicionar, editar ou excluir filmes';
   }
 
-  // Esconde ou mostra os botões de ação se existirem no seu DOM
   if (el.formAddMovie) {
     el.formAddMovie.classList.toggle('opacity-60', !state.isAdmin);
   }
@@ -309,13 +308,13 @@ function requireAdmin(actionCallback) {
 
 function getRatingBadgeStyle(movie) {
   if (movie.nao_vi) {
-    return 'bg-purple-500/20 text-purple-300 border-purple-500/40';
+    return 'bg-purple-950/95 text-purple-200 border-purple-400/80 shadow-md shadow-black/60';
   }
   const n = Number(movie.nota);
-  if (n >= 9) return 'bg-amber-500/20 text-amber-300 border-amber-500/40';
-  if (n >= 7) return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-  if (n >= 5) return 'bg-sky-500/20 text-sky-300 border-sky-500/40';
-  return 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+  if (n >= 9) return 'bg-zinc-950/95 text-amber-300 border-amber-400/90 shadow-md shadow-black/60';
+  if (n >= 7) return 'bg-zinc-950/95 text-emerald-300 border-emerald-400/90 shadow-md shadow-black/60';
+  if (n >= 5) return 'bg-zinc-950/95 text-sky-300 border-sky-400/90 shadow-md shadow-black/60';
+  return 'bg-zinc-950/95 text-rose-200 border-rose-400/90 shadow-md shadow-black/60';
 }
 
 function getPosterGradient(genre) {
@@ -639,7 +638,7 @@ function renderMoviesGrid() {
         <article class="movie-card bg-zinc-900/80 border border-zinc-800/90 hover:border-zinc-700 rounded-2xl overflow-hidden flex flex-col shadow-lg">
           <div class="relative">
             ${coverHtml}
-            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-xs font-bold border backdrop-blur-md ${badgeStyle}">
+            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-xs font-bold border backdrop-blur-sm ${badgeStyle}">
               ${badgeLabel}
             </span>
           </div>
