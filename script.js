@@ -935,3 +935,131 @@ document.addEventListener('DOMContentLoaded', () => {
   setupEvents();
   initDatabase();
 });
+
+// =========================================================================
+// 10. AUTOCOMPLETE E PREENCHIMENTO AUTOMÁTICO VIA TMDB
+// =========================================================================
+const TMDB_GENRE_MAP = {
+  16: 'Animação',
+  28: 'Ação',
+  10759: 'Ação',
+  878: 'Ficção Científica',
+  10765: 'Ficção Científica',
+  18: 'Drama',
+  35: 'Comédia',
+  27: 'Terror',
+  53: 'Suspense',
+  9648: 'Suspense',
+  12: 'Aventura',
+  14: 'Fantasia',
+  10749: 'Romance',
+  99: 'Documentário'
+};
+
+function mapTmdbGenre(item) {
+  const ids = item.genre_ids || [];
+  if (ids.includes(16) && item.original_language === 'ja') {
+    return 'Anime';
+  }
+  for (const id of ids) {
+    if (TMDB_GENRE_MAP[id]) return TMDB_GENRE_MAP[id];
+  }
+  return GENRES[0];
+}
+
+function setupTmdbAutocomplete() {
+  const inputTitle = document.getElementById('input-title');
+  const box = document.getElementById('tmdb-suggestions');
+  if (!inputTitle || !box) return;
+
+  let debounceTimer = null;
+
+  inputTitle.addEventListener('input', () => {
+    const query = inputTitle.value.trim();
+    clearTimeout(debounceTimer);
+
+    if (!TMDB_API_KEY || TMDB_API_KEY === 'COLE_SUA_CHAVE_TMDB_AQUI' || query.length < 2) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+
+    debounceTimer = setTimeout(async () => {
+      try {
+        const url = `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(TMDB_API_KEY)}&language=pt-BR&query=${encodeURIComponent(query)}`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const results = (data.results || [])
+          .filter((item) => item.media_type === 'movie' || item.media_type === 'tv')
+          .slice(0, 6);
+
+        if (results.length === 0) {
+          box.classList.add('hidden');
+          box.innerHTML = '';
+          return;
+        }
+
+        box.innerHTML = results
+          .map((item, idx) => {
+            const title = item.title || item.name || 'Sem título';
+            const year = (item.release_date || item.first_air_date || '').slice(0, 4);
+            const tipo = item.media_type === 'tv' ? 'Série/Anime' : 'Filme';
+            const thumb = item.poster_path
+              ? `<img src="https://image.tmdb.org/t/p/w92${item.poster_path}" alt="" class="w-9 h-13 object-cover rounded-md shrink-0 bg-zinc-800" />`
+              : `<div class="w-9 h-13 rounded-md bg-zinc-800 flex items-center justify-center text-zinc-500 text-xs shrink-0">🎬</div>`;
+
+            return `
+              <button
+                type="button"
+                data-tmdb-index="${idx}"
+                class="w-full px-3 py-2.5 flex items-center gap-3 text-left hover:bg-zinc-800 transition-colors border-b border-zinc-800/70 last:border-b-0 cursor-pointer"
+              >
+                ${thumb}
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-medium text-white truncate">${escapeHtml(title)}</p>
+                  <p class="text-xs text-zinc-400">${tipo}${year ? ' • ' + year : ''}</p>
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+
+        box.classList.remove('hidden');
+
+        box.querySelectorAll('button[data-tmdb-index]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const chosen = results[Number(btn.dataset.tmdbIndex)];
+            if (!chosen) return;
+
+            el.inputTitle.value = chosen.title || chosen.name || '';
+            el.inputGenre.value = mapTmdbGenre(chosen);
+            el.inputPoster.value = chosen.poster_path
+              ? `https://image.tmdb.org/t/p/w500${chosen.poster_path}`
+              : '';
+            el.inputNotes.value = chosen.overview || '';
+
+            box.classList.add('hidden');
+            box.innerHTML = '';
+            showToast('Capa, gênero e sinopse preenchidos!', 'success');
+          });
+        });
+      } catch (err) {
+        console.error('Erro ao buscar no TMDB:', err);
+      }
+    }, 350);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!inputTitle.contains(e.target) && !box.contains(e.target)) {
+      box.classList.add('hidden');
+    }
+  });
+
+  inputTitle.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') box.classList.add('hidden');
+  });
+}
+
+document.addEventListener('DOMContentLoaded', setupTmdbAutocomplete);
