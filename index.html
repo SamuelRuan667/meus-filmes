@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meus Filmes — Catálogo Pessoal</title>
+
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- CSS separado -->
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Supabase JS v2 via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- ================= CABEÇALHO ================= -->
+  <header class="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Logo / Título -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
+          <svg class="w-5 h-5 text-zinc-950" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">Meus Filmes</h1>
+          <p class="text-xs text-zinc-400 hidden sm:block">Seu catálogo pessoal de cinema, animes e séries</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Botão de Cadeado (Modo Admin / Somente Leitura) -->
+        <button
+          id="btn-admin-lock"
+          type="button"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border transition-all duration-200 cursor-pointer bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+          title="Desbloquear para adicionar, editar ou excluir filmes"
+        >
+          <span id="admin-lock-icon">🔒</span>
+          <span id="admin-lock-text" class="hidden sm:inline">Bloqueado</span>
+        </button>
+
+        <!-- Botão de Status do Banco de Dados (Supabase / Modo Local) -->
+        <button
+          id="btn-db-status"
+          type="button"
+          class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium border transition-all duration-200 cursor-pointer bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20"
+          title="Configurar conexão com o Supabase"
+        >
+          <span id="db-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="db-status-text">Modo Local</span>
+          <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- 1. RESUMO / ESTATÍSTICAS -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="Resumo do catálogo">
+      <div class="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Total de Filmes</p>
+          <p id="stat-total" class="text-2xl sm:text-3xl font-bold text-white mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Assistidos</p>
+          <p id="stat-watched" class="text-2xl sm:text-3xl font-bold text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Para Ver</p>
+          <p id="stat-unwatched" class="text-2xl sm:text-3xl font-bold text-purple-400 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-zinc-900/70 border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Média Geral</p>
+          <p id="stat-avg" class="text-2xl sm:text-3xl font-bold text-amber-400 mt-1">0.0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. CAIXA DE ENTRADA DE NOVO FILME -->
+    <section class="bg-gradient-to-br from-zinc-900/90 to-zinc-900/60 border border-zinc-800 rounded-2xl shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-zinc-800/80 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
+            </svg>
+          </span>
+          <h2 class="text-base sm:text-lg font-semibold text-white">Adicionar Novo Filme</h2>
+        </div>
+        <button
+          id="btn-toggle-form"
+          type="button"
+          class="text-xs font-medium text-zinc-400 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+        >
+          Ocultar
+        </button>
+      </div>
+
+      <form id="form-add-movie" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-5">
+            <label for="input-title" class="block text-xs font-medium text-zinc-400 mb-1.5">Título do Filme *</label>
+            <input
+              id="input-title"
+              type="text"
+              required
+              placeholder="Ex: Interestelar, A Viagem de Chihiro..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-colors"
+            />
+          </div>
+
+          <div class="md:col-span-3">
+            <label for="input-genre" class="block text-xs font-medium text-zinc-400 mb-1.5">Gênero / Categoria *</label>
+            <select
+              id="input-genre"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-colors"
+            ></select>
+          </div>
+
+          <div class="md:col-span-2">
+            <label for="input-rating" class="block text-xs font-medium text-zinc-400 mb-1.5">Nota (0 a 10)</label>
+            <input
+              id="input-rating"
+              type="number"
+              min="0"
+              max="10"
+              step="0.1"
+              placeholder="Ex: 9.5"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            />
+          </div>
+
+          <div class="md:col-span-2 flex items-end pb-1">
+            <label class="flex items-center gap-2.5 cursor-pointer select-none w-full px-3 py-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800 hover:border-purple-500/40 transition-colors">
+              <input
+                id="input-unwatched"
+                type="checkbox"
+                class="w-4 h-4 rounded accent-purple-500 cursor-pointer"
+              />
+              <span class="text-xs sm:text-sm font-medium text-zinc-300">Ainda não vi</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-5">
+            <label for="input-poster" class="block text-xs font-medium text-zinc-400 mb-1.5">URL da Capa (opcional)</label>
+            <input
+              id="input-poster"
+              type="url"
+              placeholder="https://exemplo.com/capa.jpg"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-colors"
+            />
+          </div>
+
+          <div class="md:col-span-5">
+            <label for="input-notes" class="block text-xs font-medium text-zinc-400 mb-1.5">Anotação / Opinião (opcional)</label>
+            <input
+              id="input-notes"
+              type="text"
+              placeholder="O que achou do filme ou por que quer assistir?"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-colors"
+            />
+          </div>
+
+          <div class="md:col-span-2 flex items-end">
+            <button
+              id="btn-submit-movie"
+              type="submit"
+              class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-zinc-950 font-semibold text-sm shadow-lg shadow-amber-500/20 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>Adicionar Filme</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- 3. BARRA DE BUSCA, ORDENAÇÃO E FILTROS COMBINÁVEIS -->
+    <section class="space-y-4 bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            id="input-search"
+            type="text"
+            placeholder="Buscar filme por título..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors"
+          />
+        </div>
+
+        <div class="sm:w-56">
+          <select
+            id="select-sort"
+            aria-label="Ordenar filmes"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors"
+          >
+            <option value="rating_desc">Maior nota primeiro</option>
+            <option value="rating_asc">Menor nota primeiro</option>
+            <option value="recent">Mais recentes</option>
+            <option value="title_asc">Ordem alfabética (A-Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Filtrar por Nota</span>
+          <button id="btn-clear-filters" type="button" class="text-xs text-amber-400 hover:text-amber-300 hidden cursor-pointer">
+            Limpar filtros
+          </button>
+        </div>
+        <div id="filter-ratings" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div class="pt-1 border-t border-zinc-800/60">
+        <span class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2 mt-2">Filtrar por Gênero</span>
+        <div id="filter-genres" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- 4. GRADE DE FILMES -->
+    <section>
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-medium text-zinc-400">
+          Exibindo <span id="results-count" class="text-white font-semibold">0</span> filme(s)
+        </h2>
+        <div id="loading-indicator" class="hidden items-center gap-2 text-xs text-amber-400">
+          <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <span>Sincronizando...</span>
+        </div>
+      </div>
+
+      <div id="movies-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+
+      <div id="empty-state" class="hidden text-center py-16 px-4 bg-zinc-900/40 border border-dashed border-zinc-800 rounded-2xl">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-zinc-800/80 flex items-center justify-center text-zinc-400 mb-4">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+          </svg>
+        </div>
+        <h3 class="text-base font-semibold text-white">Nenhum filme encontrado</h3>
+        <p class="text-sm text-zinc-400 mt-1 max-w-md mx-auto">
+          Tente ajustar os filtros de nota ou gênero, ou adicione um novo filme usando o formulário acima.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= MODAL: CONFIGURAR SUPABASE ================= -->
+  <div id="modal-supabase" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="p-5 border-b border-zinc-800 flex items-center justify-between sticky top-0 bg-zinc-900/95 backdrop-blur">
+        <div>
+          <h3 class="text-lg font-bold text-white">Configurar Supabase</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">Conecte seu banco de dados gratuito na nuvem para salvar seus filmes em qualquer dispositivo.</p>
+        </div>
+        <button id="btn-close-supabase" type="button" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <div class="space-y-3">
+          <div>
+            <label for="sb-url" class="block text-xs font-medium text-zinc-300 mb-1">Project URL (SUPABASE_URL)</label>
+            <input
+              id="sb-url"
+              type="url"
+              placeholder="https://seu-projeto.supabase.co"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+          <div>
+            <label for="sb-key" class="block text-xs font-medium text-zinc-300 mb-1">Publishable / Anon Key (SUPABASE_ANON_KEY)</label>
+            <input
+              id="sb-key"
+              type="text"
+              placeholder="sb_publishable_..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          <button
+            id="btn-save-supabase"
+            type="button"
+            class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm transition-colors cursor-pointer"
+          >
+            Salvar e Testar Conexão
+          </button>
+          <button
+            id="btn-disconnect-supabase"
+            type="button"
+            class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-sm transition-colors cursor-pointer"
+          >
+            Usar Modo Local
+          </button>
+        </div>
+
+        <div class="pt-4 border-t border-zinc-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-semibold text-amber-400">SQL para criar a tabela no Supabase</h4>
+            <button
+              id="btn-copy-sql"
+              type="button"
+              class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span>Copiar SQL</span>
+            </button>
+          </div>
+          <p class="text-xs text-zinc-400">
+            No painel do Supabase, vá em <strong>SQL Editor &rarr; New query</strong>, cole o código abaixo e clique em <strong>Run</strong>:
+          </p>
+          <pre id="sql-code" class="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-emerald-300 overflow-x-auto leading-relaxed">create table if not exists filmes (
+  id uuid default gen_random_uuid() primary key,
+  titulo text not null,
+  genero text not null,
+  nota numeric(3,1),
+  nao_vi boolean default false,
+  capa_url text,
+  anotacao text,
+  created_at timestamptz default now()
+);
+
+-- Ativa Row Level Security (RLS)
+alter table filmes enable row level security;
+
+-- Política pública básica para leitura, inserção, edição e exclusão
+create policy "Permitir acesso publico filmes"
+on filmes for all
+using (true)
+with check (true);</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: EDITAR FILME ================= -->
+  <div id="modal-edit" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+      <div class="p-5 border-b border-zinc-800 flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Editar Filme</h3>
+        <button id="btn-close-edit" type="button" class="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-edit-movie" class="p-5 space-y-4">
+        <input id="edit-id" type="hidden" />
+
+        <div>
+          <label for="edit-title" class="block text-xs font-medium text-zinc-400 mb-1">Título *</label>
+          <input
+            id="edit-title"
+            type="text"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-amber-500"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="edit-genre" class="block text-xs font-medium text-zinc-400 mb-1">Gênero *</label>
+            <select
+              id="edit-genre"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-amber-500"
+            ></select>
+          </div>
+          <div>
+            <label for="edit-rating" class="block text-xs font-medium text-zinc-400 mb-1">Nota (0 a 10)</label>
+            <input
+              id="edit-rating"
+              type="number"
+              min="0"
+              max="10"
+              step="0.1"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-amber-500 disabled:opacity-40"
+            />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2.5 cursor-pointer select-none px-3.5 py-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800">
+          <input id="edit-unwatched" type="checkbox" class="w-4 h-4 rounded accent-purple-500 cursor-pointer" />
+          <span class="text-sm text-zinc-300">Ainda não vi este filme</span>
+        </label>
+
+        <div>
+          <label for="edit-poster" class="block text-xs font-medium text-zinc-400 mb-1">URL da Capa (opcional)</label>
+          <input
+            id="edit-poster"
+            type="url"
+            placeholder="https://..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-amber-500"
+          />
+        </div>
+
+        <div>
+          <label for="edit-notes" class="block text-xs font-medium text-zinc-400 mb-1">Anotação / Opinião</label>
+          <textarea
+            id="edit-notes"
+            rows="2"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-amber-500 resize-none"
+          ></textarea>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button
+            id="btn-cancel-edit"
+            type="button"
+            class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-medium text-zinc-200 cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-semibold cursor-pointer"
+          >
+            Salvar Alterações
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CONFIRMAR EXCLUSÃO ================= -->
+  <div id="modal-delete" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-red-500/15 text-red-400 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Excluir filme?</h3>
+          <p id="delete-movie-name" class="text-xs text-zinc-400 mt-0.5">Esta ação não pode ser desfeita.</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="btn-cancel-delete" type="button" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-medium text-zinc-200 cursor-pointer">
+          Cancelar
+        </button>
+        <button id="btn-confirm-delete" type="button" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-sm font-semibold text-white cursor-pointer">
+          Excluir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SENHA DE ADMINISTRADOR ================= -->
+  <div id="modal-password" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Área Protegida</h3>
+            <p class="text-xs text-zinc-400 mt-0.5">Digite a senha para modificar o catálogo.</p>
+          </div>
+        </div>
+        <button id="btn-close-password" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-password" class="space-y-4">
+        <div>
+          <label for="input-admin-password" class="block text-xs font-medium text-zinc-400 mb-1.5">Senha</label>
+          <input
+            id="input-admin-password"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="Digite sua senha..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+          />
+          <p id="password-error" class="hidden text-xs text-red-400 mt-1.5">Senha incorreta. Tente novamente.</p>
+        </div>
+
+        <div class="flex justify-end gap-2.5">
+          <button
+            id="btn-cancel-password"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-medium text-zinc-200 cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-semibold cursor-pointer"
+          >
+            Desbloquear
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= CONTAINER DE TOASTS ================= -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- JavaScript separado -->
+  <script src="script.js"></script>
+</body>
+</html>
