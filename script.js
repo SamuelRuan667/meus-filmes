@@ -257,13 +257,7 @@ function parseYear(value) {
 }
 
 function getMovieYear(movie) {
-  const explicitYear = parseYear(movie.ano);
-  if (explicitYear) return explicitYear;
-  if (movie.created_at) {
-    const d = new Date(movie.created_at);
-    if (!Number.isNaN(d.getTime())) return d.getUTCFullYear();
-  }
-  return null;
+  return parseYear(movie.ano);
 }
 
 function findDuplicateMovie(titulo, ano, ignoreId = null) {
@@ -717,7 +711,7 @@ function renderMoviesGrid() {
         : movie.nota !== null && movie.nota !== ''
           ? `★ ${Number(movie.nota).toFixed(1)}`
           : 'Sem nota';
-      const year = parseYear(movie.ano);
+      const year = getMovieYear(movie);
 
       const coverHtml = movie.capa_url
         ? `<img src="${escapeHtml(movie.capa_url)}" alt="${escapeHtml(movie.titulo)}" class="w-full h-44 object-cover" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
@@ -824,7 +818,7 @@ function setupEvents() {
 
     const duplicate = findDuplicateMovie(titulo, ano);
     if (duplicate) {
-      const dupYear = parseYear(duplicate.ano);
+      const dupYear = getMovieYear(duplicate);
       showToast(
         `"${duplicate.titulo}"${dupYear ? ` (${dupYear})` : ''} já está no catálogo.`,
         'error'
@@ -922,7 +916,7 @@ function setupEvents() {
       requireAdmin(() => {
         el.editId.value = movie.id;
         el.editTitle.value = movie.titulo || '';
-        if (el.editYear) el.editYear.value = parseYear(movie.ano) || '';
+        if (el.editYear) el.editYear.value = getMovieYear(movie) || '';
         el.editGenre.value = movie.genero || GENRES[0];
         el.editUnwatched.checked = Boolean(movie.nao_vi);
         el.editRating.disabled = Boolean(movie.nao_vi);
@@ -1196,7 +1190,7 @@ function setupTmdbAutocomplete() {
               <button
                 type="button"
                 data-tmdb-index="${idx}"
-                class="w-full px-3 py-2.5 flex items-center gap-3 text-left hover:bg-zinc-800 transition-colors border-b border-zinc-800/70 last:border-b-0 cursor-pointer"
+                class="w-full px-3 py-2.5 flex items-center gap-3 text-left hover:bg-zinc-800/70 transition-colors border-b border-zinc-800/70 last:border-b-0 cursor-pointer"
               >
                 ${thumb}
                 <div class="min-w-0 flex-1">
