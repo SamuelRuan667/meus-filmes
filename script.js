@@ -1,8 +1,9 @@
 // =========================================================================
 // 1. CONFIGURAÇÃO DO SUPABASE
 // =========================================================================
-const DEFAULT_SUPABASE_URL = 'https://ejbjxtxavrnhsgliukrh.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_P9P5NxSD__3QO9XDsCkpcQ_2_n6vcIJ';
+const SUPABASE_URL = 'https://ejbjxtxavrnhsgliukrh.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_P9P5NxSD__3QO9XDsCkpcQ_2_n6vcIJ';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const STORAGE_KEY_MOVIES = 'meus_filmes_local_v1';
 const STORAGE_KEY_SB_URL = 'meus_filmes_sb_url';
@@ -205,6 +206,7 @@ const el = {
   btnClosePassword: document.getElementById('btn-close-password'),
   btnCancelPassword: document.getElementById('btn-cancel-password'),
   formPassword: document.getElementById('form-password'),
+  inputAdminEmail: document.getElementById('input-admin-email'),
   inputAdminPassword: document.getElementById('input-admin-password'),
   passwordError: document.getElementById('password-error'),
 
@@ -273,7 +275,25 @@ function updateAdminUI() {
     el.adminLockText.textContent = 'Bloqueado';
     el.btnAdminLock.title = 'Desbloquear para adicionar, editar ou excluir filmes';
   }
+
+  // Esconde ou mostra os botões de ação se existirem no seu DOM
+  if (el.formAddMovie) {
+    el.formAddMovie.classList.toggle('opacity-60', !state.isAdmin);
+  }
 }
+
+async function syncAuthState(session) {
+  state.isAdmin = Boolean(session?.user);
+  updateAdminUI();
+}
+
+supabaseClient.auth.onAuthStateChange((_event, session) => {
+  syncAuthState(session);
+});
+
+supabaseClient.auth.getSession().then(({ data }) => {
+  syncAuthState(data?.session || null);
+});
 
 function requireAdmin(actionCallback) {
   if (state.isAdmin) {
@@ -351,8 +371,8 @@ function saveLocalMovies() {
 }
 
 async function initDatabase(customUrl, customKey) {
-  const rawUrl = customUrl ?? localStorage.getItem(STORAGE_KEY_SB_URL) ?? DEFAULT_SUPABASE_URL;
-  const rawKey = customKey ?? localStorage.getItem(STORAGE_KEY_SB_KEY) ?? DEFAULT_SUPABASE_ANON_KEY;
+  const rawUrl = customUrl ?? localStorage.getItem(STORAGE_KEY_SB_URL) ?? SUPABASE_URL;
+  const rawKey = customKey ?? localStorage.getItem(STORAGE_KEY_SB_KEY) ?? SUPABASE_ANON_KEY;
 
   const url = normalizeSupabaseUrl(rawUrl);
   const key = (rawKey || '').trim();
@@ -838,8 +858,11 @@ function setupEvents() {
   el.btnCancelEdit.addEventListener('click', () => closeModal(el.modalEdit));
   el.btnCancelDelete.addEventListener('click', () => closeModal(el.modalDelete));
 
-  el.btnAdminLock.addEventListener('click', () => {
+  el.btnAdminLock.addEventListener('click', async () => {
     if (state.isAdmin) {
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
       state.isAdmin = false;
       sessionStorage.removeItem(STORAGE_KEY_ADMIN);
       updateAdminUI();
@@ -860,22 +883,42 @@ function setupEvents() {
     closeModal(el.modalPassword);
   });
 
-  el.formPassword.addEventListener('submit', (e) => {
+  el.formPassword.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const typed = el.inputAdminPassword.value;
-    if (typed === ADMIN_PASSWORD) {
-      state.isAdmin = true;
-      sessionStorage.setItem(STORAGE_KEY_ADMIN, 'true');
-      updateAdminUI();
-      closeModal(el.modalPassword);
-      const action = state.pendingAction;
-      state.pendingAction = null;
-      if (typeof action === 'function') {
-        action();
-      }
-    } else {
+    el.passwordError?.classList.add('hidden');
+
+    const email = (el.inputAdminEmail?.value || '').trim();
+    const password = el.inputAdminPassword?.value || '';
+    const client = state.supabaseClient || supabaseClient;
+
+    if (!client) {
+      el.passwordError.textContent = 'Cliente do Supabase não inicializado.';
       el.passwordError.classList.remove('hidden');
-      el.inputAdminPassword.select();
+      return;
+    }
+
+    const { data, error } = await client.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error || !data?.session) {
+      el.passwordError.textContent = error?.message || 'E-mail ou senha incorretos.';
+      el.passwordError.classList.remove('hidden');
+      el.inputAdminPassword?.select();
+      return;
+    }
+
+    state.isAdmin = true;
+    sessionStorage.setItem(STORAGE_KEY_ADMIN, 'true');
+    updateAdminUI();
+    closeModal(el.modalPassword);
+    showToast('Modo Admin desbloqueado!', 'success');
+
+    const action = state.pendingAction;
+    state.pendingAction = null;
+    if (typeof action === 'function') {
+      action();
     }
   });
 
