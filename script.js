@@ -12,6 +12,8 @@ const STORAGE_KEY_SB_KEY = 'meus_filmes_sb_key';
 const ADMIN_PASSWORD = '1234';
 const STORAGE_KEY_ADMIN = 'meus_filmes_admin_unlocked';
 
+const TMDB_API_KEY = '626a193cc1d353d01fa7ccf3815e4d18';
+
 // =========================================================================
 // 2. LISTAS DE GÊNEROS E FAIXAS DE NOTA
 // =========================================================================
